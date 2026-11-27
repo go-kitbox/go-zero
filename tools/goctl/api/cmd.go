@@ -9,6 +9,7 @@ import (
 	"github.com/zeromicro/go-zero/tools/goctl/api/format"
 	"github.com/zeromicro/go-zero/tools/goctl/api/gogen"
 	"github.com/zeromicro/go-zero/tools/goctl/api/javagen"
+	"github.com/zeromicro/go-zero/tools/goctl/api/jsgen"
 	"github.com/zeromicro/go-zero/tools/goctl/api/ktgen"
 	"github.com/zeromicro/go-zero/tools/goctl/api/new"
 	"github.com/zeromicro/go-zero/tools/goctl/api/swagger"
@@ -26,6 +27,7 @@ var (
 	docCmd    = cobrax.NewCommand("doc", cobrax.WithRunE(docgen.DocCommand))
 	formatCmd = cobrax.NewCommand("format", cobrax.WithRunE(format.GoFormatApi))
 	goCmd     = cobrax.NewCommand("go", cobrax.WithRunE(gogen.GoCommand))
+	jsCmd     = cobrax.NewCommand("js", cobrax.WithRunE(jsgen.JsCommand))
 	newCmd    = cobrax.NewCommand("new", cobrax.WithRunE(new.CreateServiceCommand),
 		cobrax.WithArgs(cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs)))
 	validateCmd = cobrax.NewCommand("validate", cobrax.WithRunE(validate.GoValidateApi))
@@ -44,6 +46,7 @@ func init() {
 		formatCmdFlags   = formatCmd.Flags()
 		goCmdFlags       = goCmd.Flags()
 		javaCmdFlags     = javaCmd.Flags()
+		jsCmdFlags       = jsCmd.Flags()
 		ktCmdFlags       = ktCmd.Flags()
 		newCmdFlags      = newCmd.Flags()
 		pluginCmdFlags   = pluginCmd.Flags()
@@ -83,6 +86,11 @@ func init() {
 	javaCmdFlags.StringVar(&javagen.VarStringDir, "dir")
 	javaCmdFlags.StringVar(&javagen.VarStringAPI, "api")
 
+	jsCmdFlags.StringVar(&jsgen.VarStringDir, "dir")
+	jsCmdFlags.StringVar(&jsgen.VarStringAPI, "api")
+	jsCmdFlags.StringVar(&jsgen.VarStringCaller, "caller")
+	jsCmdFlags.BoolVar(&jsgen.VarBoolUnWrap, "unwrap")
+
 	ktCmdFlags.StringVar(&ktgen.VarStringDir, "dir")
 	ktCmdFlags.StringVar(&ktgen.VarStringAPI, "api")
 	ktCmdFlags.StringVar(&ktgen.VarStringPKG, "pkg")
@@ -111,5 +119,5 @@ func init() {
 	validateCmdFlags.StringVar(&validate.VarStringAPI, "api")
 
 	// Add sub-commands
-	Cmd.AddCommand(dartCmd, docCmd, formatCmd, goCmd, javaCmd, ktCmd, newCmd, pluginCmd, tsCmd, validateCmd, swaggerCmd)
+	Cmd.AddCommand(dartCmd, docCmd, formatCmd, goCmd, javaCmd, jsCmd, ktCmd, newCmd, pluginCmd, tsCmd, validateCmd, swaggerCmd)
 }

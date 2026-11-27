@@ -54,8 +54,50 @@ type (
 		inner       map[string]Dir
 		serviceName stringx.String
 		ctx         *ctx.ProjectContext
+		// packageOf returns the import path of a directory of the generated project.
+		packageOf func(dir string) string
 	}
 )
+
+// dirPackage returns the import path of dir, a directory of the generated project.
+// Directories under the pb module, when one is given, belong to that module,
+// all the others belong to the project module.
+func dirPackage(dir string, projectCtx *ctx.ProjectContext, c *ZRpcContext) string {
+	if c.PbModulePath != "" && underDir(dir, c.PbModuleDir) {
+		rel, err := filepath.Rel(c.PbModuleDir, dir)
+		if err == nil {
+			return filepath.ToSlash(filepath.Join(c.PbModulePath, rel))
+		}
+	}
+
+	return filepath.ToSlash(filepath.Join(projectCtx.Path, strings.TrimPrefix(dir, projectCtx.Dir)))
+}
+
+// underDir reports whether dir is root itself or a directory inside it.
+func underDir(dir, root string) bool {
+	if dir == "" || root == "" {
+		return false
+	}
+
+	if dir == root || strings.HasPrefix(dir, root+string(filepath.Separator)) {
+		return true
+	}
+
+	// dir may not exist yet, or may be reached through a symbolic link,
+	// so compare the two again with symbolic links resolved.
+	resolvedDir, err := pathx.ReadLink(dir)
+	if err != nil {
+		return false
+	}
+
+	resolvedRoot, err := pathx.ReadLink(root)
+	if err != nil {
+		return false
+	}
+
+	return resolvedDir == resolvedRoot ||
+		strings.HasPrefix(resolvedDir, resolvedRoot+string(filepath.Separator))
+}
 
 func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZRpcContext) (DirContext,
 	error) {
@@ -74,6 +116,11 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 		protoGoDir = c.ProtoGenGoDir
 	}
 
+	// packageOf returns the import path of a directory of the generated project.
+	packageOf := func(dir string) string {
+		return dirPackage(dir, ctx, c)
+	}
+
 	getChildPackage := func(parent, childPath string) (string, error) {
 		child := strings.TrimPrefix(childPath, parent)
 		abs := filepath.Join(parent, strings.ToLower(child))
@@ -82,9 +129,7 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 				return "", err
 			}
 		}
-		childPath = strings.TrimPrefix(abs, ctx.Dir)
-		pkg := filepath.Join(ctx.Path, childPath)
-		return filepath.ToSlash(pkg), nil
+		return packageOf(abs), nil
 	}
 
 	var callClientDir string
@@ -106,9 +151,8 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 	if c.IsGenClient {
 		inner[call] = Dir{
 			Filename: callClientDir,
-			Package: filepath.ToSlash(filepath.Join(ctx.Path,
-				strings.TrimPrefix(callClientDir, ctx.Dir))),
-			Base: filepath.Base(callClientDir),
+			Package:  packageOf(callClientDir),
+			Base:     filepath.Base(callClientDir),
 			GetChildPackage: func(childPath string) (string, error) {
 				return getChildPackage(callClientDir, childPath)
 			},
@@ -117,16 +161,15 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 
 	inner[wd] = Dir{
 		Filename: ctx.WorkDir,
-		Package: filepath.ToSlash(filepath.Join(ctx.Path,
-			strings.TrimPrefix(ctx.WorkDir, ctx.Dir))),
-		Base: filepath.Base(ctx.WorkDir),
+		Package:  packageOf(ctx.WorkDir),
+		Base:     filepath.Base(ctx.WorkDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(ctx.WorkDir, childPath)
 		},
 	}
 	inner[etc] = Dir{
 		Filename: etcDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(etcDir, ctx.Dir))),
+		Package:  packageOf(etcDir),
 		Base:     filepath.Base(etcDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(etcDir, childPath)
@@ -134,16 +177,15 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 	}
 	inner[internal] = Dir{
 		Filename: internalDir,
-		Package: filepath.ToSlash(filepath.Join(ctx.Path,
-			strings.TrimPrefix(internalDir, ctx.Dir))),
-		Base: filepath.Base(internalDir),
+		Package:  packageOf(internalDir),
+		Base:     filepath.Base(internalDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(internalDir, childPath)
 		},
 	}
 	inner[config] = Dir{
 		Filename: configDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(configDir, ctx.Dir))),
+		Package:  packageOf(configDir),
 		Base:     filepath.Base(configDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(configDir, childPath)
@@ -151,7 +193,7 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 	}
 	inner[logic] = Dir{
 		Filename: logicDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(logicDir, ctx.Dir))),
+		Package:  packageOf(logicDir),
 		Base:     filepath.Base(logicDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(logicDir, childPath)
@@ -159,7 +201,7 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 	}
 	inner[server] = Dir{
 		Filename: serverDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(serverDir, ctx.Dir))),
+		Package:  packageOf(serverDir),
 		Base:     filepath.Base(serverDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(serverDir, childPath)
@@ -167,7 +209,7 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 	}
 	inner[svc] = Dir{
 		Filename: svcDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(svcDir, ctx.Dir))),
+		Package:  packageOf(svcDir),
 		Base:     filepath.Base(svcDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(svcDir, childPath)
@@ -176,7 +218,7 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 
 	inner[pb] = Dir{
 		Filename: pbDir,
-		Package:  filepath.ToSlash(filepath.Join(ctx.Path, strings.TrimPrefix(pbDir, ctx.Dir))),
+		Package:  packageOf(pbDir),
 		Base:     filepath.Base(pbDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(pbDir, childPath)
@@ -185,9 +227,8 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 
 	inner[protoGo] = Dir{
 		Filename: protoGoDir,
-		Package: filepath.ToSlash(filepath.Join(ctx.Path,
-			strings.TrimPrefix(protoGoDir, ctx.Dir))),
-		Base: filepath.Base(protoGoDir),
+		Package:  packageOf(protoGoDir),
+		Base:     filepath.Base(protoGoDir),
 		GetChildPackage: func(childPath string) (string, error) {
 			return getChildPackage(protoGoDir, childPath)
 		},
@@ -209,21 +250,21 @@ func mkdir(ctx *ctx.ProjectContext, proto parser.Proto, conf *conf.Config, c *ZR
 		ctx:         ctx,
 		inner:       inner,
 		serviceName: stringx.From(strings.ReplaceAll(serviceName, "-", "")),
+		packageOf:   packageOf,
 	}, nil
 }
 
 func (d *defaultDirContext) SetPbDir(pbDir, grpcDir string) {
 	d.inner[pb] = Dir{
 		Filename: pbDir,
-		Package:  filepath.ToSlash(filepath.Join(d.ctx.Path, strings.TrimPrefix(pbDir, d.ctx.Dir))),
+		Package:  d.packageOf(pbDir),
 		Base:     filepath.Base(pbDir),
 	}
 
 	d.inner[protoGo] = Dir{
 		Filename: grpcDir,
-		Package: filepath.ToSlash(filepath.Join(d.ctx.Path,
-			strings.TrimPrefix(grpcDir, d.ctx.Dir))),
-		Base: filepath.Base(grpcDir),
+		Package:  d.packageOf(grpcDir),
+		Base:     filepath.Base(grpcDir),
 	}
 }
 

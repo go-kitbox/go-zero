@@ -25,17 +25,19 @@ var (
 
 // DartCommand create dart network request code
 func DartCommand(_ *cobra.Command, _ []string) error {
-	apiFile := VarStringAPI
-	dir := VarStringDir
-	isLegacy := VarStringLegacy
-	hostname := VarStringHostname
-	scheme := VarStringScheme
-	if len(apiFile) == 0 {
+	if len(VarStringAPI) == 0 {
 		return errors.New("missing -api")
 	}
-	if len(dir) == 0 {
+	if len(VarStringDir) == 0 {
 		return errors.New("missing -dir")
 	}
+
+	return Gen(VarStringAPI, VarStringDir, VarStringHostname, VarStringScheme, VarStringLegacy)
+}
+
+// Gen generates the dart request code of apiFile into dir.
+// An empty hostname or scheme falls back to the defaults of the command line.
+func Gen(apiFile, dir, hostname, scheme string, isLegacy bool) error {
 	if len(hostname) == 0 {
 		fmt.Println("you could use '-hostname' flag to specify your server hostname")
 		hostname = "go-zero.dev"
@@ -59,9 +61,15 @@ func DartCommand(_ *cobra.Command, _ []string) error {
 		dir = dir + "/"
 	}
 	api.Info.Title = strings.Replace(apiFile, ".api", "", -1)
-	logx.Must(genData(dir+"data/", api, isLegacy))
-	logx.Must(genApi(dir+"api/", api, isLegacy))
-	logx.Must(genVars(dir+"vars/", isLegacy, scheme, hostname))
+	if err := genData(dir+"data/", api, isLegacy); err != nil {
+		return err
+	}
+	if err := genApi(dir+"api/", api, isLegacy); err != nil {
+		return err
+	}
+	if err := genVars(dir+"vars/", isLegacy, scheme, hostname); err != nil {
+		return err
+	}
 	if err := formatDir(dir); err != nil {
 		logx.Errorf("failed to format, %v", err)
 	}

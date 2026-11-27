@@ -30,3 +30,5 @@ go.work.sum
 # vim auto backup file
 *~
 !OWNERS
+/.claude/skills/ide-index-mcp/
+/.claude/skills/jetbrains-debugger/

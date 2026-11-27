@@ -44,6 +44,12 @@ func ReadLink(name string) (string, error) {
 		return "", err
 	}
 
+	// a relative target is relative to the directory of the link, not to the working directory,
+	// for example /tmp -> private/tmp on macOS.
+	if !filepath.IsAbs(link) {
+		link = filepath.Join(filepath.Dir(name), link)
+	}
+
 	dir, base := filepath.Split(link)
 	dir = filepath.Dir(dir)
 	dir, err = ReadLink(dir)

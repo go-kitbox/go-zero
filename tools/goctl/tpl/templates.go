@@ -9,6 +9,7 @@ import (
 	"github.com/zeromicro/go-zero/core/errorx"
 	"github.com/zeromicro/go-zero/tools/goctl/api/apigen"
 	"github.com/zeromicro/go-zero/tools/goctl/api/gogen"
+	"github.com/zeromicro/go-zero/tools/goctl/api/jsgen"
 	apinew "github.com/zeromicro/go-zero/tools/goctl/api/new"
 	"github.com/zeromicro/go-zero/tools/goctl/docker"
 	"github.com/zeromicro/go-zero/tools/goctl/gateway"
@@ -31,6 +32,9 @@ func genTemplates(_ *cobra.Command, _ []string) error {
 	if err := errorx.Chain(
 		func() error {
 			return gogen.GenTemplates()
+		},
+		func() error {
+			return jsgen.GenTemplates()
 		},
 		func() error {
 			return modelgen.GenTemplates()
@@ -88,6 +92,9 @@ func cleanTemplates(_ *cobra.Command, _ []string) error {
 			return gogen.Clean()
 		},
 		func() error {
+			return jsgen.Clean()
+		},
+		func() error {
 			return modelgen.Clean()
 		},
 		func() error {
@@ -139,6 +146,8 @@ func updateTemplates(_ *cobra.Command, _ []string) (err error) {
 		return docker.Update()
 	case gogen.Category():
 		return gogen.Update()
+	case jsgen.Category():
+		return jsgen.Update()
 	case kube.Category():
 		return kube.Update()
 	case rpcgen.Category():
@@ -180,6 +189,8 @@ func revertTemplates(_ *cobra.Command, _ []string) (err error) {
 		return kube.RevertTemplate(filename)
 	case gogen.Category():
 		return gogen.RevertTemplate(filename)
+	case jsgen.Category():
+		return jsgen.RevertTemplate(filename)
 	case rpcgen.Category():
 		return rpcgen.RevertTemplate(filename)
 	case modelgen.Category():

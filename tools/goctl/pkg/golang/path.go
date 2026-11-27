@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 
@@ -26,6 +27,16 @@ func GetParentPackageWithModule(dir, moduleName string) (string, string, error) 
 	}
 	if err != nil {
 		return "", "", err
+	}
+
+	return buildParentPackage(projectCtx)
+}
+
+// GetParentPackageFromContext returns the parent package path and the module path
+// described by projectCtx, go.mod is neither read nor created.
+func GetParentPackageFromContext(projectCtx *ctx.ProjectContext) (string, string, error) {
+	if projectCtx == nil {
+		return "", "", errors.New("the project context is nil")
 	}
 
 	return buildParentPackage(projectCtx)

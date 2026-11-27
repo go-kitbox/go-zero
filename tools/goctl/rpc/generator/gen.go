@@ -42,6 +42,14 @@ type ZRpcContext struct {
 	// ProtoPaths are the directories to search for imported proto files,
 	// equivalent to protoc -I flags. When empty the directory of Src is used.
 	ProtoPaths []string
+	// ProjectContext describes the project the code is generated into.
+	// When set it is used as-is, go.mod is neither read nor created.
+	ProjectContext *ctx.ProjectContext
+	// PbModulePath and PbModuleDir describe the Go module the pb files belong to,
+	// for the case GoOutput and GrpcOutput are in another module than Output.
+	// Import paths of the pb packages are resolved against this module.
+	PbModulePath string
+	PbModuleDir  string
 }
 
 // Generate generates a rpc service, through the proto file,
@@ -50,6 +58,10 @@ type ZRpcContext struct {
 func (g *Generator) Generate(zctx *ZRpcContext) error {
 	if zctx.ClientOnly && !zctx.IsGenClient {
 		return errors.New("--client-only cannot be combined with --client=false")
+	}
+	if len(zctx.PbModulePath) > 0 && len(zctx.PbModuleDir) == 0 ||
+		len(zctx.PbModulePath) == 0 && len(zctx.PbModuleDir) > 0 {
+		return errors.New("PbModulePath and PbModuleDir must be set together")
 	}
 
 	abs, err := filepath.Abs(zctx.Output)
@@ -68,9 +80,12 @@ func (g *Generator) Generate(zctx *ZRpcContext) error {
 	}
 
 	var projectCtx *ctx.ProjectContext
-	if len(zctx.Module) > 0 {
+	switch {
+	case zctx.ProjectContext != nil:
+		projectCtx = zctx.ProjectContext
+	case len(zctx.Module) > 0:
 		projectCtx, err = ctx.PrepareWithModule(abs, zctx.Module)
-	} else {
+	default:
 		projectCtx, err = ctx.Prepare(abs)
 	}
 	if err != nil {

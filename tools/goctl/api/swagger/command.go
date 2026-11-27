@@ -36,7 +36,13 @@ func Command(_ *cobra.Command, _ []string) error {
 		return errors.New("missing -dir")
 	}
 
-	api, err := parser.Parse(VarStringAPI, "")
+	return Gen(VarStringAPI, VarStringDir, VarStringFilename, VarBoolYaml)
+}
+
+// Gen generates the swagger file of apiFile into dir.
+// filename is the file name without extension, it defaults to the base name of apiFile.
+func Gen(apiFile, dir, filename string, useYaml bool) error {
+	api, err := parser.Parse(apiFile, "")
 	if err != nil {
 		return err
 	}
@@ -55,19 +61,18 @@ func Command(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	err = pathx.MkdirIfNotExist(VarStringDir)
+	err = pathx.MkdirIfNotExist(dir)
 	if err != nil {
 		return err
 	}
 
-	filename := VarStringFilename
 	if filename == "" {
-		base := filepath.Base(VarStringAPI)
+		base := filepath.Base(apiFile)
 		filename = strings.TrimSuffix(base, filepath.Ext(base))
 	}
 
-	if VarBoolYaml {
-		filePath := filepath.Join(VarStringDir, filename+".yaml")
+	if useYaml {
+		filePath := filepath.Join(dir, filename+".yaml")
 
 		var jsonObj interface{}
 		if err := yaml.Unmarshal(data, &jsonObj); err != nil {
@@ -82,6 +87,6 @@ func Command(_ *cobra.Command, _ []string) error {
 	}
 
 	// generate json swagger file
-	filePath := filepath.Join(VarStringDir, filename+".json")
+	filePath := filepath.Join(dir, filename+".json")
 	return os.WriteFile(filePath, data, 0644)
 }

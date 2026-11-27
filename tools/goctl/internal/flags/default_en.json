@@ -54,6 +54,13 @@
         "short": "Validate api file",
         "api": "{{.goctl.api.api}}"
       },
+      "js": {
+        "short": "Generate JavaScript files for provided api in api file",
+        "dir": "{{.goctl.api.dir}}",
+        "api": "{{.goctl.api.api}}",
+        "caller": "{{.goctl.api.ts.caller}}",
+        "unwrap": "{{.goctl.api.ts.unwrap}}"
+      },
       "kt": {
         "short": "Generate kotlin code for provided api file",
         "dir": "{{.goctl.api.dir}}",
@@ -297,6 +304,13 @@
       "clean": {
         "short": "Clean goctl config file"
       }
+    },
+    "workspace": {
+      "short": "Generate a whole project from a goctl.yaml",
+      "long": "Generate the api, rpc and model code of a project described by a goctl.yaml\n\nThe config file is goctl.yaml in the working directory, or the one given as argument.\nPackage names are read from the config, go.mod is neither read nor created.",
+      "dry-run": "Only validate the config and the input files, nothing is generated",
+      "only": "Only run the given categories, separated by commas: api, rpc, model",
+      "verbose": "{{.goctl.rpc.protoc.verbose}}"
     }
   },
   "global": {

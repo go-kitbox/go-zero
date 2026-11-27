@@ -204,8 +204,8 @@ func writeTypes(dir, baseFilename string, cfg *config.Config, types []spec.Type)
 	})
 }
 
-func genTypes(dir string, cfg *config.Config, api *spec.ApiSpec) error {
-	if VarBoolTypeGroup {
+func genTypes(dir string, cfg *config.Config, api *spec.ApiSpec, typeGroup bool) error {
+	if typeGroup {
 		return genTypesWithGroup(dir, cfg, api)
 	}
 	return writeTypes(dir, typesFile, cfg, api.Types)

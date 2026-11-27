@@ -6,7 +6,6 @@ import (
 
 	"github.com/gookit/color"
 	"github.com/spf13/cobra"
-	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/tools/goctl/api/parser"
 	"github.com/zeromicro/go-zero/tools/goctl/util/pathx"
 )
@@ -26,19 +25,21 @@ var (
 
 // TsCommand provides the entry to generate typescript codes
 func TsCommand(_ *cobra.Command, _ []string) error {
-	apiFile := VarStringAPI
-	dir := VarStringDir
-	webAPI := VarStringWebAPI
-	caller := VarStringCaller
-	unwrapAPI := VarBoolUnWrap
-	if len(apiFile) == 0 {
+	if len(VarStringAPI) == 0 {
 		return errors.New("missing -api")
 	}
 
-	if len(dir) == 0 {
+	if len(VarStringDir) == 0 {
 		return errors.New("missing -dir")
 	}
 
+	return Gen(VarStringAPI, VarStringDir, VarStringCaller, VarBoolUnWrap)
+}
+
+// Gen generates the typescript code of apiFile into dir.
+// caller is the name the request wrapper is imported as.
+func Gen(apiFile, dir, caller string, unwrapAPI bool) error {
+	webAPI := VarStringWebAPI
 	if len(webAPI) == 0 {
 		webAPI = "."
 	}
@@ -54,10 +55,18 @@ func TsCommand(_ *cobra.Command, _ []string) error {
 	}
 
 	api.Service = api.Service.JoinPrefix()
-	logx.Must(pathx.MkdirIfNotExist(dir))
-	logx.Must(genRequest(dir))
-	logx.Must(genHandler(dir, webAPI, caller, api, unwrapAPI))
-	logx.Must(genComponents(dir, api))
+	if err := pathx.MkdirIfNotExist(dir); err != nil {
+		return err
+	}
+	if err := genRequest(dir); err != nil {
+		return err
+	}
+	if err := genHandler(dir, webAPI, caller, api, unwrapAPI); err != nil {
+		return err
+	}
+	if err := genComponents(dir, api); err != nil {
+		return err
+	}
 
 	fmt.Println(color.Green.Render("Done."))
 	return nil

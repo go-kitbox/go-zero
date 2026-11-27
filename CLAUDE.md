@@ -44,6 +44,7 @@ go test -race -count=1 ./core/stores/redis/                          # 单个包
 - **goctl 的测试有副作用。** 它们会删除已跟踪的文件 `tools/goctl/api/gogen/jwt.api`（`TestApiHasJwt*` 会写入该路径，并在 `defer os.Remove` 中删除）：运行后执行 `git restore tools/goctl/api/gogen/jwt.api`，且绝不要提交这个删除。它们还会把默认模板写入真实的 `~/.goctl/<goctl 版本>/api` 和 `.../model`，因为 `api/gogen` 和 `model/sql/gen` 中的模板测试没有像 mongo 的模板测试那样重定向 goctl home（`pathx.RegisterGoctlHome`）。
 - `TestRedisMetric`（`core/stores/redis`）请求的是写死的 `127.0.0.1:6060`，即 devserver 的默认端口。如果它在全量运行中失败，说明当时是该端口上的其他进程做了应答；单独重跑该包即可。
 - 不需要任何外部服务（CI 机器上也没有）：Redis 用 miniredis（`core/stores/redis/redistest`），SQL 用 sqlmock（`core/stores/dbtest`），etcd 和 mongo 使用生成的 mock。
+- 唯一的例外是 GORM 生成的集成测试（`model/gormgen` 的 `TestGeneratePostgres`、`workspace` 的 `TestRunModel`）：只有设置了 `GOCTL_TEST_PG_DSN` 才运行，测试自己建表并在结束时删表。`goctl api js` 的语法校验需要 `node`，没有安装时跳过该断言。
 - CI 不对 goctl 执行 vet；在那里执行 `go vet` 会报告 `test/test.go` 和 `migrate/cancel.go` 中既有的问题。
 - PR 还会通过 reviewdog 运行 staticcheck，并禁用 `SA1019`、`SA1029` 和 `SA5008`。
 - `tools/goctl/test/main.sh`（基于 Docker 的 mongo model 生成）是 `go test` 之外的集成测试脚本。
@@ -103,8 +104,12 @@ go test -race -count=1 ./core/stores/redis/                          # 单个包
 - **生成流水线**：解析 → `spec` → 模板。模板是 `//go:embed` 内嵌在各生成器旁边的 `.tpl` 文件，通过 `pathx.LoadTemplate(category, file, builtin)` 渲染；只要 `~/.goctl/<goctl 版本>/<category>/<file>` 存在，就会优先使用它。那里的副本会遮蔽内置模板，所以修改内置模板后要执行 `goctl template update -c <category>`。`--style`（默认 `gozero`，也可用 `go_zero`、`goZero`）控制生成文件的命名。`util/ctx.Prepare` 会向上查找最近的 `go.mod` 来计算导入路径，找不到时执行 `go mod init`。
 - **`.api` 的解析有两套实现**，都产出 `api/spec.ApiSpec`：手写的 `pkg/parser/api`（默认；`api/format` 也基于它）和 `api/parser/g4` 中旧版的 ANTLR 解析器（语法定义在 `ApiLexer.g4`/`ApiParser.g4`）。`api/parser.Parse`、`api/format` 以及 `model/sql/converter` 中的 SQL 类型转换都以 `env.UseExperimental()` 为开关——即 `~/.goctl/env` 中的 `GOCTL_EXPERIMENTAL`，默认开启；`goctl env -w GOCTL_EXPERIMENTAL=off` 会切回旧路径。语法变更必须同时落到两套解析器中。所有语言的生成器（`gogen`、`tsgen`、`dartgen`、`javagen`、`ktgen`、`docgen`、`swagger`）消费的是同一个 `ApiSpec`。
 - **`goctl api go`**（`api/gogen.DoGenProject`）：`genEtc`、`genConfig`、`genMain`、`genServiceContext`、`genTypes`、`genRoutes`、`genHandlers`、`genLogic`、`genMiddleware`。它们都经过 `genFile`，已存在的文件不会被改动——只有 `routes.go` 和 `types.go` 例外，它们每次都会被删除并重新生成。
-- **`goctl rpc protoc`（`rpc/cli` → `rpc/generator`）**：先调用 `protoc` 生成 `.pb.go`，再基于自己的 proto 解析器（`rpc/parser`）渲染 `etc`、`config`、`svc`、`logic`、`server`、`main` 以及客户端封装。已存在的文件不会被覆盖（`SaveTo(…, false)`）。
+- **`goctl rpc protoc`（`rpc/cli` → `rpc/generator`）**：先调用 `protoc` 生成 `.pb.go`，再基于自己的 proto 解析器（`rpc/parser`）渲染 `etc`、`config`、`svc`、`logic`、`server`、`main` 以及客户端封装。已存在的文件不会被覆盖（`SaveTo(…, false)`），只有 `internal/server/*_server.go` 例外，它每次都会重新生成。pb 的导入路径在 `mkdir.go` 的 `dirPackage` 里计算：pb 目录属于哪个 module，就按哪个 module 算。
 - **`goctl model`**（`model/sql`、`model/mongo`）：`ddl` 解析 DDL，`datasource` 读取 `information_schema`。`<table>_model_gen.go` 总是会被重写；`<table>_model.go` 是用户自己的文件，从不被改动。数据库类型到 Go 类型的映射表是内嵌的 `config/default.yaml`，可以通过项目根目录下的 `goctl.yaml` 覆盖（`goctl config init`）。
+- **`goctl workspace`（`tools/goctl/workspace`）**：按 `goctl.yaml` 的 `generate` 节点一次生成 model、rpc、api 及其衍生的 swagger、dart、ts、js，顺序是 model → rpc → api。只做编排：每一步都调用现有生成器的入口。与其它命令不同的是**包名只取自配置**（`module`、`module_lib`），不读 go.mod，也从不执行 `go mod init`；`go.mod` 已存在且 `module` 行与配置不一致时改写那一行。现有命令走原来的 `util/ctx.Prepare`，行为不变；读配置包名的入口是 `ctx.NewProjectContext`、`gogen.DoGenProjectWithContext` 和 `ZRpcContext.ProjectContext` / `PbModulePath` / `PbModuleDir`。构建计划时先校验整份配置（`generate` 内的未知字段报错，顶层其它节点忽略），全部通过才开始生成。说明文档在 `docs/goctl-workspace.md`，示例配置在 `docs/goctl.yaml`。
+- **`goctl api js`（`api/jsgen`）**：`goctl api ts` 的 JavaScript 版，函数签名与 ts 客户端一致，类型用 JSDoc 标注。三个文件都由模板渲染（`handler.tpl`、`components.tpl`、`request.tpl`，可用 `dir_tpl/js/` 覆盖）。与语法无关的路由逻辑在 `api/util/route.go`，由 `tsgen` 和 `jsgen` 共用。`gocliRequest.ts` 和 `gocliRequest.js` 只在不存在时创建，所以可以直接改成项目自己的请求封装。
+- **GORM 生成（`model/gormgen`）**：读取 PostgreSQL 表结构，用 `gorm.io/gen` 生成 model 和 query，取代了旧项目里的 `cli-gorm-gen`。gorm gen 靠 `go list` 推断 model 包的导入路径，目录不在 go.work 里时会漏掉，所以生成后由 `FixModelImport` 按配置的包名补上或改正。goctl 因此依赖 `gorm.io/gorm`、`gorm.io/gen`、`gorm.io/driver/postgres`，版本与生成代码要用的保持一致。
+- **`.api` 里路由的描述**：只有 `@doc` 注解（写在 `@handler` 之前）会进入生成结果；写在 `@handler` 上方的普通注释不会成为路由的描述。
 
 ## 参考
 

@@ -20,6 +20,7 @@ import (
 	"github.com/zeromicro/go-zero/tools/goctl/config"
 	"github.com/zeromicro/go-zero/tools/goctl/pkg/golang"
 	"github.com/zeromicro/go-zero/tools/goctl/util"
+	"github.com/zeromicro/go-zero/tools/goctl/util/ctx"
 	"github.com/zeromicro/go-zero/tools/goctl/util/pathx"
 )
 
@@ -80,6 +81,26 @@ func DoGenProject(apiFile, dir, style string, withTest bool) error {
 
 // DoGenProjectWithModule gen go project files with api file using custom module name
 func DoGenProjectWithModule(apiFile, dir, moduleName, style string, withTest bool) error {
+	return doGenProject(apiFile, dir, style, withTest, VarBoolTypeGroup, func() (string, string, error) {
+		if len(moduleName) > 0 {
+			return golang.GetParentPackageWithModule(dir, moduleName)
+		}
+		return golang.GetParentPackage(dir)
+	})
+}
+
+// DoGenProjectWithContext gen go project files with api file.
+// Package paths are derived from projectCtx, go.mod is neither read nor created.
+// typeGroup says whether types.go is split by group.
+func DoGenProjectWithContext(apiFile, dir string, projectCtx *ctx.ProjectContext, style string,
+	withTest, typeGroup bool) error {
+	return doGenProject(apiFile, dir, style, withTest, typeGroup, func() (string, string, error) {
+		return golang.GetParentPackageFromContext(projectCtx)
+	})
+}
+
+func doGenProject(apiFile, dir, style string, withTest, typeGroup bool,
+	parentPackage func() (string, string, error)) error {
 	api, err := parser.Parse(apiFile)
 	if err != nil {
 		return err
@@ -96,12 +117,7 @@ func DoGenProjectWithModule(apiFile, dir, moduleName, style string, withTest boo
 
 	logx.Must(pathx.MkdirIfNotExist(dir))
 
-	var rootPkg, projectPkg string
-	if len(moduleName) > 0 {
-		rootPkg, projectPkg, err = golang.GetParentPackageWithModule(dir, moduleName)
-	} else {
-		rootPkg, projectPkg, err = golang.GetParentPackage(dir)
-	}
+	rootPkg, projectPkg, err := parentPackage()
 	if err != nil {
 		return err
 	}
@@ -110,7 +126,7 @@ func DoGenProjectWithModule(apiFile, dir, moduleName, style string, withTest boo
 	logx.Must(genConfig(dir, projectPkg, cfg, api))
 	logx.Must(genMain(dir, rootPkg, projectPkg, cfg, api))
 	logx.Must(genServiceContext(dir, rootPkg, projectPkg, cfg, api))
-	logx.Must(genTypes(dir, cfg, api))
+	logx.Must(genTypes(dir, cfg, api, typeGroup))
 	logx.Must(genRoutes(dir, rootPkg, projectPkg, cfg, api))
 	logx.Must(genHandlers(dir, rootPkg, projectPkg, cfg, api))
 	logx.Must(genLogic(dir, rootPkg, projectPkg, cfg, api))

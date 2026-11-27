@@ -72,8 +72,7 @@ func genAPI(api *spec.ApiSpec, caller string) (string, error) {
 				return "", fmt.Errorf("missing handler annotation for route %q", route.Path)
 			}
 
-			handler = util.Untitle(handler)
-			handler = strings.Replace(handler, "Handler", "", 1)
+			handler = apiutil.RouteHandlerName(route)
 			comment := commentForRoute(route)
 			if len(comment) > 0 {
 				fmt.Fprintf(&builder, "%s\n", comment)
@@ -103,10 +102,10 @@ func paramsForRoute(route spec.Route) string {
 	if route.RequestType == nil {
 		return ""
 	}
-	hasParams := pathHasParams(route)
-	hasBody := hasRequestBody(route)
-	hasHeader := hasRequestHeader(route)
-	hasPath := hasRequestPath(route)
+	hasParams := apiutil.RouteHasParams(route)
+	hasBody := apiutil.RouteHasBody(route)
+	hasHeader := apiutil.RouteHasHeader(route)
+	hasPath := apiutil.RouteHasPath(route)
 	rt, err := goTypeToTs(route.RequestType, true)
 	if err != nil {
 		fmt.Println(err.Error())
@@ -149,9 +148,9 @@ func commentForRoute(route spec.Route) string {
 	comment := route.JoinedDoc()
 	builder.WriteString("/**")
 	builder.WriteString("\n * @description " + comment)
-	hasParams := pathHasParams(route)
-	hasBody := hasRequestBody(route)
-	hasHeader := hasRequestHeader(route)
+	hasParams := apiutil.RouteHasParams(route)
+	hasBody := apiutil.RouteHasBody(route)
+	hasHeader := apiutil.RouteHasHeader(route)
 	if hasParams {
 		builder.WriteString("\n * @param params")
 	}
@@ -166,11 +165,11 @@ func commentForRoute(route spec.Route) string {
 }
 
 func callParamsForRoute(route spec.Route, group spec.Group) string {
-	hasParams := pathHasParams(route)
-	hasBody := hasRequestBody(route)
-	hasHeader := hasRequestHeader(route)
+	hasParams := apiutil.RouteHasParams(route)
+	hasBody := apiutil.RouteHasBody(route)
+	hasHeader := apiutil.RouteHasHeader(route)
 
-	var params = []string{pathForRoute(route, group)}
+	var params = []string{apiutil.RoutePath(route, group)}
 	if hasParams {
 		params = append(params, "params")
 	}
@@ -182,62 +181,4 @@ func callParamsForRoute(route spec.Route, group spec.Group) string {
 	}
 
 	return strings.Join(params, ", ")
-}
-
-func pathForRoute(route spec.Route, group spec.Group) string {
-	prefix := group.GetAnnotation(pathPrefix)
-
-	routePath := route.Path
-	if strings.Contains(routePath, ":") {
-		pathSlice := strings.Split(routePath, "/")
-		for i, part := range pathSlice {
-			if strings.Contains(part, ":") {
-				pathSlice[i] = fmt.Sprintf("${%s}", part[1:])
-			}
-		}
-		routePath = strings.Join(pathSlice, "/")
-	}
-	if len(prefix) == 0 {
-		return "`" + routePath + "`"
-	}
-
-	prefix = strings.TrimPrefix(prefix, `"`)
-	prefix = strings.TrimSuffix(prefix, `"`)
-	return fmt.Sprintf("`%s/%s`", prefix, strings.TrimPrefix(routePath, "/"))
-}
-
-func pathHasParams(route spec.Route) bool {
-	ds, ok := route.RequestType.(spec.DefineStruct)
-	if !ok {
-		return false
-	}
-
-	return len(ds.Members) != len(ds.GetBodyMembers())
-}
-
-func hasRequestBody(route spec.Route) bool {
-	ds, ok := route.RequestType.(spec.DefineStruct)
-	if !ok {
-		return false
-	}
-
-	return len(route.RequestTypeName()) > 0 && len(ds.GetBodyMembers()) > 0
-}
-
-func hasRequestPath(route spec.Route) bool {
-	ds, ok := route.RequestType.(spec.DefineStruct)
-	if !ok {
-		return false
-	}
-
-	return len(route.RequestTypeName()) > 0 && len(ds.GetTagMembers(pathTagKey)) > 0
-}
-
-func hasRequestHeader(route spec.Route) bool {
-	ds, ok := route.RequestType.(spec.DefineStruct)
-	if !ok {
-		return false
-	}
-
-	return len(route.RequestTypeName()) > 0 && len(ds.GetTagMembers(headerTagKey)) > 0
 }

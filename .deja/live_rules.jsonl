@@ -1,0 +1,1 @@
+{"id":"e0c4056036","kind":"rule","text":"没有 go.mod 不要 执行 go mod init","files":["go.mod"],"symbols":["api","rpc","module","dir-api","dir-rpc","dir-lib","apis","protos","dir-tpl","-home","apis[]","protos[]"],"date":"2026-11-27","from":"ea1a67c0-c056-400e-9ea3-e5bdae74f769"}
