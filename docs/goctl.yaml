@@ -1,0 +1,77 @@
+# goctl.yaml —— goctl 项目级配置
+# 用法：goctl gen [goctl.yaml]
+
+# ------------------------------------------------------------------
+# 已有配置，保持原样。goctl model 生成时仍会读取它（见 6.1）
+# ------------------------------------------------------------------
+model:
+  types_map:
+    bigint:
+      type: int64
+      unsigned_type: uint64
+      null_type: sql.NullInt64
+
+# ------------------------------------------------------------------
+# 新增：一键生成
+# ------------------------------------------------------------------
+generate:
+  module: github.com/myorg/myshop   # 包名（Go module 名），可被下方条目覆盖
+  output: .                         # 输出根目录；下方所有 dir 都相对于它
+  style: goZero                     # 文件命名风格：gozero | go_zero | goZero
+  # home: ~/.goctl                  # 可选：自定义模板目录
+  # remote: https://github.com/org/tpl   # 可选：从 git 仓库拉取模板
+  # branch: main                    # 可选：配合 remote 使用
+
+  # 每一项 = 一条 goctl api go，外加可选的 swagger / dart / ts（都来自同一个 .api）
+  # 规则：写了某个 *_dir，就执行对应的命令；不写就不生成
+  api:
+    - idl: doc/greet.api            # 入口 .api 文件，import 的文件会自动带上
+      dir: greet                    # 输出目录
+      # module: github.com/myorg/greet   # 可选：覆盖包名
+      # style: goZero                    # 可选：覆盖命名风格
+      # test: true                       # 可选：生成测试文件
+      # type_group: true                 # 可选：types.go 按 group 拆分
+
+      # = goctl api swagger
+      swagger_dir: doc/swagger_greet
+      # swagger_filename: greet          # 可选：默认取 idl 的文件名
+      # swagger_yaml: true               # 可选：输出 yaml，默认 json
+
+      # = goctl api dart，产出 data/ api/ vars/ 三个子目录
+      dart_dir: client/dart
+      # dart_hostname: go-zero.dev       # 可选：服务端地址
+      # dart_scheme: https               # 可选：http | https
+      # dart_legacy: true                # 可选：兼容 flutter v1
+
+      # = goctl api ts，产出 TypeScript（.ts）
+      ts_dir: client/ts
+      # ts_caller: webapi                # 可选：请求封装的导入名
+      # ts_unwrap: true                  # 可选：解包导入
+
+  # 每一项 = 一条 goctl rpc protoc
+  rpc:
+    - idl: doc/greet.proto          # 入口 .proto 文件
+      dir: greet-rpc
+      # proto_path: [doc, third_party]   # 可选：被 import 的 proto 的搜索目录
+      # multiple: true                    # 可选：一个 proto 里多个 service
+      # client: false                     # 可选：是否生成客户端封装，默认 true
+      # client_only: true                 # 可选：只生成客户端，默认 false
+
+  # 每一项 = 一条 goctl model mysql|pg|mongo ...
+  model:
+    - driver: mysql                 # mysql | pg | mongo
+      dir: model
+      cache: true                   # 是否生成带缓存的 model
+      ddl: doc/sql/*.sql            # 方式一：从 DDL 生成，支持通配符
+      # 方式二：从数据库生成（与 ddl 二选一）
+      # datasource:
+      #   url: ${MYSQL_DSN}          # 支持环境变量，避免把密码提交进仓库
+      #   table: ["*"]               # 表名或通配符
+      #   schema: public             # 仅 pg
+      # database: mydb               # 可选：仅 mysql 的 ddl 方式
+      # strict: false                # 可选：严格模式
+      # ignore_columns: [create_at, update_at]   # 可选
+      # prefix: cache                # 可选：缓存 key 前缀
+      # mongo 专用：
+      # types: [User, Order]         # mongo 必填：Go 结构体名
+      # easy: true                   # 可选
